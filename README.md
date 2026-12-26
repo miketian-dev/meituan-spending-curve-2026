@@ -2,7 +2,7 @@
 
 根据 2026 年度报告中的匿名金额与“超过多少用户”的整数读数，估计消费分位曲线。独立开源项目，与美团无隶属关系。
 
-[GitHub Pages 网页](https://tydicproject.github.io/meituan-spending-curve-2026/) · [样本 CSV](data/samples.csv) · [字段说明](data/README.md) · [可离线打开的成品](docs/index.html)
+[GitHub Pages 网页](https://miketian-dev.github.io/meituan-spending-curve-2026/) · [样本 CSV](data/samples.csv) · [字段说明](data/README.md) · [可离线打开的成品](docs/index.html)
 
 ## 使用
 
