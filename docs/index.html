@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f3">
+  <meta name="description" content="用 2026 美团年度报告中的匿名消费金额和排名，估算消费分位，查看拟合曲线、原始读数与高消费区间的不确定性。独立开源项目。">
+  <title>2026 美团年消费排名 · 交互式分位曲线</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ffdf40'/%3E%3Cpath d='M7 30 Q28 28 31 8' fill='none' stroke='%23191b25' stroke-width='4'/%3E%3C/svg%3E">
+  <style>:root {
+  --paper:#f6f6f1; --ink:#1b1d25; --muted:#656873; --rule:#e2e3df;
+  --blue:#394bca; --orange:#bd500b; --yellow:#ffdf45;
+  color:var(--ink); background:var(--paper); font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;
+  font-variant-numeric:tabular-nums; scroll-behavior:smooth;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,h3,p,dl,dd {margin:0}
+a {color:inherit;text-decoration:none}
+button,input,select {color:inherit;font:inherit;min-width:0}
+button,select,a,input[type=range] {cursor:pointer}
+button {background:none;border:none;padding:0}
+:focus-visible {outline:3px solid #366ce4;outline-offset:3px}
+button:disabled {opacity:.36;cursor:default}
+.sr {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.wrap {width:min(1192px,92%);margin-inline:auto}
+header {border-bottom:1px solid #dfe0db}
+.bar,.brand,nav,.source,.heading,.graph-head,.legend,.legend span,.scrub,.ticket-top,.field,.ticket-bottom,.section-head,.outline,.pager,.filters,footer,.kicker {display:flex;align-items:center}
+.bar {height:73px;gap:48px}
+.brand {font-size:19px;letter-spacing:-.5px;font-weight:800;gap:9px}
+.brand svg {width:35px}
+.brand b,.kicker,.ticket-bottom {font-family:ui-monospace,Consolas,monospace;font-size:13px;letter-spacing:1px}
+.brand b {background:#e9e9e2;padding:2px 7px;border-radius:5px;letter-spacing:0}
+nav {gap:32px;margin-left:auto;color:#52555d;font-size:14px}
+nav a:hover,.source:hover {color:var(--blue)}
+.source {border-left:1px solid #d9dad4;gap:7px;padding-left:28px;font-weight:650}
+.source span,.outline span {font-size:18px}
+.heading,.section-head,.graph-head,.ticket-top,.ticket-bottom,footer {justify-content:space-between;gap:16px}
+.heading {padding:42px 0 26px;align-items:flex-end}
+.kicker {font-weight:650;gap:10px;font-size:12px;color:#565963;margin-bottom:9px}
+.kicker span {color:#b0b1a8}
+.kicker i {width:10px;height:10px;background:var(--yellow);border:1px solid #ddba16;border-radius:50%}
+h1 {font-size:clamp(32px,3.35vw,49px);line-height:1.27;letter-spacing:-.045em;font-weight:800}
+em {font-style:normal;background:linear-gradient(transparent 65%,var(--yellow) 65%,var(--yellow) 92%,transparent 92%)}
+.heading p,.context,.data>p,.notes p {color:var(--muted);line-height:1.82;font-size:14px}
+.heading p {margin-bottom:2px}
+.heading b {color:var(--ink)}
+h2 {font-size:clamp(21px,2.2vw,32px);line-height:1.4;letter-spacing:-.03em}
+.explorer {display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,28%,344px);gap:18px}
+.panel,.ticket,.ranks {border-radius:20px}
+.panel,.ranks {border:1px solid var(--rule);background:white;box-shadow:0 3px 4px #1b1d2503}
+.graph {padding:23px 26px 15px;min-width:0;display:flex;flex-direction:column}
+.graph-head {flex-wrap:wrap;gap:12px}
+.graph-head h2 {font-size:19px;letter-spacing:-.025em}
+.tabs {display:flex;gap:3px;background:#f2f3f4;border-radius:10px;padding:4px}
+.tabs button {font-size:13px;color:#565967;font-weight:570;line-height:32px;padding:0 12px;border-radius:7px;white-space:nowrap}
+.tabs button:hover {color:var(--blue)}
+.tabs [aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 4px #17214417}
+.legend {flex-wrap:wrap;gap:8px 20px;font-size:12px;color:var(--muted);margin:17px 0 8px}
+.legend span {gap:7px}
+.legend i {width:22px;height:0;border-top:3px solid var(--blue)}
+#tailKey i {border-top:3px dashed var(--orange)}
+#axisKey {margin-left:auto}
+.plot {flex:1;min-height:340px;position:relative}
+#chart {width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:pan-y;user-select:none;cursor:crosshair;-webkit-user-select:none}
+#chart .axis {font-size:12px;fill:#6d7180}
+#chart .annotation {font-size:12.5px;font-weight:660;fill:var(--ink);stroke:white;stroke-width:4;paint-order:stroke;stroke-linejoin:round}
+.scrub {gap:16px;border-top:1px solid #ededeb;padding-top:10px}
+.play {display:flex;align-items:center;gap:5px;font-size:14px;font-weight:650;min-height:42px}
+.play svg {width:15px;fill:currentColor}
+#range {margin:0;flex:1;accent-color:var(--blue);height:32px}
+#rangeRank {font-size:15px;font-weight:700;min-width:90px;text-align:right}
+.ticket {background:var(--yellow);padding:24px 26px 26px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.ticket::after {content:"";position:absolute;left:0;right:0;bottom:-1px;height:12px;background:radial-gradient(circle at 9px 12px,var(--paper) 6px,transparent 6.6px) repeat-x;background-size:18px 12px}
+.ticket-top {margin-bottom:26px}
+.ticket-top strong {font-size:17px}
+#status {display:inline-block;padding:3px 9px;border-radius:6px;background:#ffffff70;font-size:12px;font-weight:bold}
+#status.warn {color:white;background:#963f0b}
+.ticket label,.ticket small,#rankLabel,dt {color:#514518}
+.ticket label,#rankLabel,dt {font-size:14px;font-weight:550}
+.field {gap:6px;border-bottom:1.8px solid #292415;margin:3px 0 8px;padding:2px 0;font-size:26px;font-weight:700}
+.field:focus-within {border-color:var(--blue)}
+.field input {background:none;outline:none;border:0;flex:1;width:100%;letter-spacing:-.035em;font-size:clamp(30px,3.05vw,41px);font-weight:770;line-height:1.3;padding:0}
+.field svg {width:18px;stroke:currentColor;stroke-width:1.7;fill:none;cursor:text}
+.ticket small {font-size:12px;min-height:20px}
+.perforation {border-top:1.5px dashed #917916aa;margin:23px 0 20px;position:relative}
+.perforation::before,.perforation::after {content:"";background:var(--paper);width:24px;height:24px;position:absolute;border-radius:50%;top:-13px}
+.perforation::before {left:-38px}
+.perforation::after {right:-38px}
+#percentile {font-size:clamp(43px,4.1vw,60px);font-weight:800;line-height:1.13;letter-spacing:-.055em;display:block;margin:5px 0 18px}
+#percentile.long {font-size:31px;line-height:1.5}
+dl>div {display:flex;justify-content:space-between;align-items:baseline;padding:4px 0}
+dd {font-size:17px;font-weight:680}
+.ticket-bottom {margin-top:auto;padding-top:20px}
+.barcode {height:26px;width:54%;background:repeating-linear-gradient(90deg,#3f3815 0 2px,transparent 2px 4px,#3f3815 4px 5px,transparent 5px 8px,#3f3815 8px 12px,transparent 12px 15px,#3f3815 15px 16px,transparent 16px 19px,#3f3815 19px 22px,transparent 22px 24px);opacity:.86}
+.context {margin:14px 3px 18px;font-size:13px}
+.ranks {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:hidden}
+.ranks button {text-align:left;padding:17px clamp(12px,1.8vw,26px);position:relative}
+.ranks button+button {border-left:1px solid var(--rule)}
+.ranks button:hover,.ranks button:focus-visible,.ranks [aria-pressed=true] {background:#fff8ce;outline-offset:-3px}
+.ranks span,.ranks small {color:var(--muted);font-size:13px}
+.ranks b {font-size:clamp(19px,1.78vw,26px);line-height:1.4;font-weight:730;display:block;margin:3px 0;letter-spacing:-.03em}
+.ranks .predict small {color:#a44a14}
+.section {padding-top:64px}
+.section-head {align-items:flex-end}
+.outline,.pager button,.filters select {font-size:14px;border-radius:9px;padding:8px 14px;border:1px solid #d7d8d4;background:#fff;min-height:40px}
+.outline {gap:14px;font-weight:600;white-space:nowrap}
+.outline:hover,.pager button:enabled:hover {background:#faf8e9}
+.data {margin-top:21px;padding:26px 32px 18px}
+.boundary {background:#f3f4fb;border-radius:13px;padding:20px clamp(15px,3vw,40px);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:40px}
+.boundary p {font-size:13px;color:#575969}
+.boundary strong {font-size:clamp(22px,2.6vw,35px);letter-spacing:-.04em}
+.boundary>div:last-child {text-align:right}
+.gap {text-align:center;font-size:13px;color:var(--blue)}
+.gap i {display:block;border-top:1px dashed #9095ce;position:relative;margin:9px 0 10px}
+.gap i::before,.gap i::after {content:"";width:8px;height:8px;border-radius:50%;position:absolute;top:-4.5px;background:var(--blue)}
+.gap i::before {left:0}
+.gap i::after {right:0}
+.data>p {margin:17px 0 24px;max-width:78em}
+.filters {gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.filters label {font-weight:650}
+.filters span,.pager {font-size:13px;color:var(--muted)}
+table {table-layout:fixed;border-collapse:collapse;width:100%;font-size:14px}
+th,td {text-align:left;padding:11px 14px;border-bottom:1px solid #ebebe9;overflow-wrap:anywhere}
+th {background:#f7f7f5;font-size:13px;font-weight:600;color:#656772}
+th:first-child {width:20%}
+th:nth-child(2),th:nth-child(3),th:nth-child(4) {width:15%}
+td:first-child {font-weight:bold}
+td:last-child {color:var(--muted);font-size:13px}
+#order {color:var(--blue)}
+.pager {gap:9px;margin-top:16px}
+.pager span {margin-right:auto}
+.pager button {color:var(--ink)}
+.notes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3%;margin:22px 0 60px}
+.notes article {border-top:2px solid var(--ink);padding:16px 0 0}
+.notes h3 {margin-bottom:8px;font-size:17px}
+code {font-size:12px;color:var(--blue);display:block;margin-top:8px;overflow-wrap:anywhere}
+footer {font-size:13px;color:var(--muted);border-top:1px solid #dcddd6;padding:22px 0 30px;flex-wrap:wrap}
+@media(max-width:1050px){
+  .wrap {width:94%}
+  .graph {padding:20px 19px 12px}
+  .graph-head {gap:8px}
+  .tabs button {padding:0 8px}
+  .explorer {gap:12px}
+  .heading {padding-top:28px}
+  .heading p {font-size:13px}
+  .ticket {padding-inline:20px}
+  .perforation::before {left:-32px}
+  .perforation::after {right:-32px}
+  .ranks small {font-size:12px}
+}
+@media(max-width:850px){
+  .heading {align-items:start;flex-direction:column;gap:8px}
+  .heading br {display:none}
+  .explorer {grid-template-columns:1fr}
+  .ticket {display:grid;grid-template-columns:1fr 1fr;gap:4px 30px;align-content:start;padding:20px 24px 30px}
+  .ticket-top {grid-column:1/-1;margin-bottom:4px}
+  .ticket label,.field,.ticket small {grid-column:1}
+  .field {margin:0}
+  .ticket label {align-self:end}
+  .perforation,.ticket-bottom {display:none}
+  #result {grid-column:2;grid-row:2/5;border-left:1px dashed #bfa527;padding-left:24px}
+  #percentile {font-size:36px;margin:0 0 4px}
+  .ranks {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ranks button:nth-child(4) {border-left:none}
+  .ranks button:nth-child(n+4) {border-top:1px solid var(--rule)}
+  nav {gap:16px}
+  .bar {gap:24px}
+  .notes {grid-template-columns:1fr;gap:16px}
+}
+@media(max-width:640px){
+  .wrap {width:calc(100% - 28px)}
+  .bar {height:58px;justify-content:space-between}
+  nav {display:none}
+  .brand {font-size:17px}
+  .brand svg {width:30px}
+  .source {border:0;padding:0;font-size:14px}
+  .heading {padding:22px 2px 16px}
+  h1 {font-size:clamp(22px,6.2vw,34px)}
+  .heading p {font-size:13px;line-height:1.6}
+  .kicker {margin-bottom:6px}
+  .panel,.ticket,.ranks {border-radius:14px}
+  .ticket {grid-row:1;display:grid;grid-template-columns:1.1fr 1fr;gap:3px 12px;padding:13px 15px 21px}
+  .ticket-top {display:none}
+  .field {font-size:18px;gap:4px}
+  .field input {font-size:clamp(18px,5.3vw,29px);line-height:1.55}
+  .field svg {width:14px;flex-shrink:0}
+  .ticket small {font-size:11px;line-height:1.45}
+  #result {padding-left:12px}
+  .ticket label,#rankLabel {font-size:12px}
+  #percentile {font-size:clamp(25px,7.4vw,38px);margin:3px 0 4px}
+  #percentile.long {font-size:18px}
+  dl>div {padding:0;justify-content:flex-start;gap:4px;flex-wrap:wrap}
+  dt,dd {font-size:11px}
+  .graph {padding:15px 12px 8px}
+  .graph-head h2 {font-size:17px}
+  .tabs {width:100%;gap:0;padding:3px}
+  .tabs button {padding:0 1px;flex:1;font-size:12px;line-height:36px}
+  .legend {font-size:11px;margin:12px 0 6px;gap:5px 11px}
+  .legend i {width:15px}
+  .legend span {gap:5px}
+  .plot {min-height:296px}
+  .scrub {gap:10px;padding-top:6px}
+  #rangeRank {min-width:72px;font-size:13px}
+  .ranks button {padding:12px 9px}
+  .ranks b {font-size:clamp(15px,4vw,20px)}
+  .ranks small,.ranks span {font-size:11px}
+  .section {padding-top:40px}
+  .section-head {align-items:flex-start;flex-direction:column;gap:12px}
+  .section h2 {font-size:20px}
+  .outline {font-size:13px;padding:6px 12px}
+  .data {padding:12px;margin-top:12px}
+  .boundary {grid-template-columns:1fr 1fr;padding:14px 10px;gap:5px}
+  .boundary strong {font-size:clamp(17px,5.2vw,23px)}
+  .boundary p {font-size:11px}
+  .gap {grid-column:1/-1;grid-row:2}
+  .gap i {margin-bottom:2px}
+  .data>p {font-size:13px}
+  .filters {gap:8px;font-size:12px}
+  .filters select {font-size:13px;padding:6px}
+  th,td {padding:10px 4px;font-size:12px}
+  th:first-child {width:42%}
+  th:nth-child(2) {width:27%}
+  th:nth-child(3) {width:31%}
+  .wide {display:none}
+  .notes {margin-bottom:35px}
+  footer {gap:4px;flex-direction:column;align-items:start;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="#curve" aria-label="回到 2026 美团消费曲线">
+    <svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#ffdb32"/><path d="M7 28Q25 27 29 9" stroke="currentColor" stroke-width="3.3" fill="none" stroke-linecap="round"/><circle cx="27" cy="15" r="4.3"/></svg>
+    分位观察 <b>2026</b>
+  </a>
+  <nav aria-label="页面导航"><a href="#curve">消费曲线</a><a href="#sample">样本明细</a><a href="#method">拟合方法</a></nav>
+  <a class="source" href="https://github.com/TYDICproject/meituan-spending-curve-2026" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="wrap" id="curve">
+  <div class="heading">
+    <div><div class="kicker"><i></i> 2026 年度报告 <span>/</span> 非官方分析</div>
+      <h1>美团年消费，你排在<em>前多少？</em></h1>
+    </div>
+    <p>从 <b id="total"></b> 组匿名年报读数中选取 <b id="fitCount"></b> 组拟合。<br>输入年消费金额，或拖动曲线查看排名。</p>
+  </div>
+  <noscript>请启用 JavaScript，以便在本地计算排名和显示曲线。</noscript>
+  <section class="explorer" aria-label="年消费排名估算">
+    <div class="panel graph">
+      <div class="graph-head">
+        <h2>2026 消费分位曲线</h2>
+        <div class="tabs" role="group" aria-label="选择曲线范围">
+          <button data-mode="spread" aria-pressed="true">高位展开</button>
+          <button data-mode="all" aria-pressed="false">等距全段</button>
+          <button data-mode="fit" aria-pressed="false">拟合段</button>
+          <button data-mode="top" aria-pressed="false">前 1%</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span id="fitKey"><i></i>样本区间拟合</span><span id="tailKey"><i></i>高位外推</span>
+        <span id="axisKey">横轴为对数刻度</span>
+      </div>
+      <div class="plot"><svg id="chart" role="img" aria-label="2026 美团年消费门槛与排名曲线"></svg></div>
+      <div class="scrub">
+        <button id="play" class="play"><svg viewBox="0 0 18 18" aria-hidden="true"><path id="playIcon" d="M4 2L16 9L4 16Z"/></svg><span id="playLabel">播放</span></button>
+        <label for="range" class="sr">调整消费排名</label>
+        <input id="range" type="range" min="0" max="10000" step="1" value="5000">
+        <output id="rangeRank" for="range"></output>
+      </div>
+    </div>
+    <aside class="ticket" aria-label="2026 年消费试算">
+      <div class="ticket-top"><strong>2026 年消费试算</strong><span id="status"></span></div>
+      <label for="amount">累计消费金额（元）</label>
+      <div class="field"><span>¥</span><input id="amount" type="text" inputmode="decimal" maxlength="16" value="5,000" autocomplete="off" aria-describedby="entryNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg></div>
+      <small id="entryNote">仅在本机计算，不上传输入金额。</small>
+      <div class="perforation"></div>
+      <div id="result" aria-live="off">
+        <div id="rankLabel">预计超过的用户比例</div>
+        <strong id="percentile">—</strong>
+        <dl>
+          <div><dt>折合每月</dt><dd id="monthly">—</dd></div>
+          <div><dt>相当于中位数</dt><dd id="multiple">—</dd></div>
+        </dl>
+      </div>
+      <div class="ticket-bottom"><div class="barcode" aria-hidden="true"></div><span>MT / 2026</span></div>
+    </aside>
+  </section>
+  <p id="context" class="context"></p>
+  <section class="ranks" aria-label="常用排名门槛" id="ranks"></section>
+  <section id="sample" class="section">
+    <div class="section-head"><div><div class="kicker">01 <span>/</span> 样本明细</div>
+      <h2>为什么花了近十万，也只显示 99%？</h2></div>
+      <a class="outline" id="download" download="meituan-2026.csv">下载全部 CSV <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="panel data">
+      <div class="boundary">
+        <div>
+          <p>最高的 98% 读数</p><strong id="highest98"></strong>
+        </div>
+        <div class="gap"><span id="gapLabel"></span><i></i></div>
+        <div><p>最低的 99% 读数</p><strong id="lowest99"></strong></div>
+      </div>
+      <p id="tailNote"></p>
+      <div class="filters">
+        <label for="group">样本分组</label>
+        <select id="group" aria-label="按用途筛选样本">
+          <option value="all">全部记录</option><option value="fit">参与拟合</option>
+          <option value="top">显示 99%</option><option value="review">口径待核</option><option value="member">会员口径</option>
+        </select>
+        <span id="matchCount"></span>
+      </div>
+      <table>
+        <thead><tr><th><button id="sort" aria-label="切换金额排序">年消费（元）<span id="order">↑</span></button></th><th>报告排名</th><th>用途</th><th class="wide">来源</th><th class="wide">录入说明</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="pager">
+        <span id="pageLabel"></span>
+        <button id="prev">上一页</button><button id="next">下一页</button>
+      </div>
+    </div>
+  </section>
+  <section id="method" class="section">
+    <div class="kicker">02 <span>/</span> 拟合方法</div>
+    <h2>这条曲线能说明什么？</h2>
+    <div class="notes">
+      <article><h3>从报告读数出发</h3><p id="dataNote"></p></article>
+      <article><h3>用曲线反查金额</h3><p id="modelNote"></p><code id="formula"></code></article>
+      <article><h3>读懂虚线</h3><p>超过第 98 百分位的金额均按模型外推。报告取整、是否封顶、账号去重方式均未确认。越靠近顶端，模型假设的影响越大。前 1%、0.1%、0.01% 的实际门槛仍未知。</p></article>
+    </div>
+  </section>
+  <span id="message" aria-live="polite" class="sr"></span>
+</main>
+<footer class="wrap"><span>分位观察 · 2026 美团年度报告</span><span>独立开源项目，与美团无隶属关系</span></footer>
+<script id="payload" type="application/json">{"model":{"scale":872.453665,"shape":0.490180795,"shift":37.805344,"lo":31,"hi":98},"rows":[{"report_year":"2026","amount_cny":"155.35","display_pct":"31","population":"用户","source":"文字转录","group":"fit","note":"超过一词按上下文校对"},{"report_year":"2026","amount_cny":"318.23","display_pct":"44","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"550.75","display_pct":"54","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"728.79","display_pct":"59","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"767.84","display_pct":"60","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"1550.19","display_pct":"73","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"2083.44","display_pct":"78","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"2380.80","display_pct":"80","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"2833.20","display_pct":"83","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"2921.91","display_pct":"83","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"3464.45","display_pct":"86","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"3509.05","display_pct":"86","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"4317.87","display_pct":"88","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"4963.93","display_pct":"90","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"5335.91","display_pct":"91","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"5842.19","display_pct":"92","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"6240.39","display_pct":"93","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"6293.24","display_pct":"93","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"6396.65","display_pct":"93","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"6496.79","display_pct":"93","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"7031.92","display_pct":"94","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"7081.24","display_pct":"94","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"7347.59","display_pct":"94","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"7791.51","display_pct":"95","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"8015.11","display_pct":"95","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"8555.09","display_pct":"95","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"9468.69","display_pct":"95","population":"会员","source":"文字转录","group":"member","note":""},{"report_year":"2026","amount_cny":"9619.39","display_pct":"96","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"10005.58","display_pct":"96","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"10046.79","display_pct":"97","population":"用户","source":"文字转录","group":"fit","note":"千位分隔符经整理，原图待核"},{"report_year":"2026","amount_cny":"11257.31","display_pct":"97","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"12297.80","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":"多次转录一致，分类金额经复核"},{"report_year":"2026","amount_cny":"12334.29","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"12500.99","display_pct":"97","population":"会员","source":"文字转录","group":"member","note":"千位分隔符经整理"},{"report_year":"2026","amount_cny":"13568.56","display_pct":"97","population":"会员","source":"文字转录","group":"member","note":""},{"report_year":"2026","amount_cny":"13695.33","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"14308.46","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":"千位分隔符经交叉核对"},{"report_year":"2026","amount_cny":"14362.47","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"14392.78","display_pct":"98","population":"用户","source":"截图","group":"fit","note":""},{"report_year":"2026","amount_cny":"14615.28","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":""},{"report_year":"2026","amount_cny":"14931.48","display_pct":"98","population":"用户","source":"文字转录","group":"fit","note":"超过一词按上下文校对"},{"report_year":"2026","amount_cny":"17373.57","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"17859.34","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"18060.97","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"19257.22","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"19600.61","display_pct":"99","population":"用户","source":"截图","group":"top","note":""},{"report_year":"2026","amount_cny":"30720.14","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"33097.53","display_pct":"99","population":"用户","source":"截图","group":"top","note":""},{"report_year":"2026","amount_cny":"35581.84","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"40632.56","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"51754.98","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"54011.20","display_pct":"99","population":"未完整显示","source":"文字转录","group":"review","note":"比较对象缺失"},{"report_year":"2026","amount_cny":"56971.77","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"63107.78","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""},{"report_year":"2026","amount_cny":"97336.78","display_pct":"99","population":"用户","source":"文字转录","group":"top","note":""}],"csv":"report_year,amount_cny,display_pct,population,source,group,note\n2026,155.35,31,用户,文字转录,fit,超过一词按上下文校对\n2026,318.23,44,用户,截图,fit,\n2026,550.75,54,用户,截图,fit,\n2026,728.79,59,用户,截图,fit,\n2026,767.84,60,用户,文字转录,fit,\n2026,1550.19,73,用户,文字转录,fit,\n2026,2083.44,78,用户,文字转录,fit,\n2026,2380.80,80,用户,文字转录,fit,\n2026,2833.20,83,用户,文字转录,fit,\n2026,2921.91,83,用户,截图,fit,\n2026,3464.45,86,用户,文字转录,fit,\n2026,3509.05,86,用户,截图,fit,\n2026,4317.87,88,用户,文字转录,fit,\n2026,4963.93,90,用户,截图,fit,\n2026,5335.91,91,用户,文字转录,fit,\n2026,5842.19,92,用户,文字转录,fit,\n2026,6240.39,93,用户,文字转录,fit,\n2026,6293.24,93,用户,文字转录,fit,\n2026,6396.65,93,用户,截图,fit,\n2026,6496.79,93,用户,文字转录,fit,\n2026,7031.92,94,用户,文字转录,fit,\n2026,7081.24,94,用户,文字转录,fit,\n2026,7347.59,94,用户,截图,fit,\n2026,7791.51,95,用户,文字转录,fit,\n2026,8015.11,95,用户,文字转录,fit,\n2026,8555.09,95,用户,文字转录,fit,\n2026,9468.69,95,会员,文字转录,member,\n2026,9619.39,96,用户,文字转录,fit,\n2026,10005.58,96,用户,文字转录,fit,\n2026,10046.79,97,用户,文字转录,fit,千位分隔符经整理，原图待核\n2026,11257.31,97,用户,文字转录,fit,\n2026,12297.80,98,用户,文字转录,fit,多次转录一致，分类金额经复核\n2026,12334.29,98,用户,文字转录,fit,\n2026,12500.99,97,会员,文字转录,member,千位分隔符经整理\n2026,13568.56,97,会员,文字转录,member,\n2026,13695.33,98,用户,文字转录,fit,\n2026,14308.46,98,用户,文字转录,fit,千位分隔符经交叉核对\n2026,14362.47,98,用户,文字转录,fit,\n2026,14392.78,98,用户,截图,fit,\n2026,14615.28,98,用户,文字转录,fit,\n2026,14931.48,98,用户,文字转录,fit,超过一词按上下文校对\n2026,17373.57,99,用户,文字转录,top,\n2026,17859.34,99,用户,文字转录,top,\n2026,18060.97,99,用户,文字转录,top,\n2026,19257.22,99,用户,文字转录,top,\n2026,19600.61,99,用户,截图,top,\n2026,30720.14,99,用户,文字转录,top,\n2026,33097.53,99,用户,截图,top,\n2026,35581.84,99,用户,文字转录,top,\n2026,40632.56,99,用户,文字转录,top,\n2026,51754.98,99,用户,文字转录,top,\n2026,54011.20,99,未完整显示,文字转录,review,比较对象缺失\n2026,56971.77,99,用户,文字转录,top,\n2026,63107.78,99,用户,文字转录,top,\n2026,97336.78,99,用户,文字转录,top,\n"}</script>
+<script>'use strict';
+
+// Percentages are expressed as 0..100 in both directions.
+function createModel({scale, shape, shift, lo, hi}) {
+  function spending(p) {
+    if (!Number.isFinite(p) || p < 0 || p >= 100) throw RangeError('Invalid percentile');
+    return shift + scale * Math.pow(-Math.log1p(-p / 100), 1 / shape);
+  }
+
+  function percentile(x) {
+    if (!Number.isFinite(x) || x < shift) throw RangeError('Invalid amount');
+    return -100 * Math.expm1(-Math.pow((x - shift) / scale, shape));
+  }
+
+  // Spread the top ranks by plotting the log of the complementary share.
+  function axis(mode) {
+    const min = mode === 'top' ? 99 : lo;
+    const max = mode === 'fit' ? hi : 99.99;
+    const log = mode === 'spread';
+    const forward = p => log ? -Math.log(100 - p) : p;
+    const inverse = u => log ? 100 - Math.exp(-u) : u;
+    const left = forward(min), span = forward(max) - left;
+    return {
+      min, max,
+      offset: p => (forward(p) - left) / span,
+      rank: t => t <= 0 ? min : t >= 1 ? max : inverse(left + t * span)
+    };
+  }
+
+  return {lo, hi, spending, percentile, axis, median: spending(50)};
+}
+
+if (typeof module !== 'undefined') module.exports = createModel;
+
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const text = (id, value) => { $(id).textContent = value; };
+  const el = (tag, label = '') => {
+    const item = document.createElement(tag);
+    item.textContent = label;
+    return item;
+  };
+  const {model, rows, csv} = JSON.parse($('payload').textContent);
+  const {lo, hi, median, spending, percentile, axis} = createModel(model);
+  const groups = {
+    fit: '参与拟合', top: '显示 99%', review: '口径待核', member: '会员口径'
+  };
+  const matches = group => rows.filter(r => r.group === group);
+  const fits = matches('fit'), tops = matches('top');
+  const money = (n, digits = 0) => n.toLocaleString('zh-CN', {
+    minimumFractionDigits: digits, maximumFractionDigits: digits
+  });
+  const pct = n => Number(n.toFixed(n < .1 && n > 0 ? 3 : 2)) + '%';
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const rankName = p => Math.abs(p - 50) < .005 ? '中位数' : '前 ' + pct(100 - p);
+  const low = +fits[0].amount_cny, high = +fits[fits.length - 1].amount_cny;
+  const first99 = +tops[0].amount_cny, last99 = +tops[tops.length - 1].amount_cny;
+  const edge = 99.99;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const modes = [...document.querySelectorAll('[data-mode]')];
+  const presets = [50, 90, 95, 99, 99.9, 99.99];
+  const slider = $('range'), amount = $('amount'), chart = $('chart');
+  let mode = 'spread', p = percentile(5000), custom = null;
+  let activePointer = null, anim = null, layout = null;
+  const ns = 'http://www.w3.org/2000/svg';
+  const colors = {fit: '#394bca', tail: '#cb580d'};
+  const phase = rank => rank > hi ? 'tail' : 'fit';
+
+  function tag(name, props, content, parent = chart) {
+    const s = document.createElementNS(ns, name);
+    for (const [attr, value] of Object.entries(props)) s.setAttribute(attr, value);
+    if (content !== undefined) s.textContent = content;
+    parent.appendChild(s);
+    return s;
+  }
+
+  function draw() {
+    const w = Math.floor(chart.clientWidth), h = Math.floor(chart.clientHeight);
+    if (w < 150 || h < 120) return;
+    chart.replaceChildren();
+    chart.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    const mobile = w < 500, narrow = w < 345;
+    const left = mobile ? 46 : 57, right = w - 14, bottom = h - 40;
+    const fitOnly = mode === 'fit', top = mode === 'top', spread = mode === 'spread';
+    const domain = axis(mode);
+    const x = rank => left + domain.offset(rank) * (right - left);
+    const ymax = fitOnly ? 15500 : 88000;
+    const y = value => bottom - (bottom - 14) * value / ymax;
+    const label = (px, py, body, anchor = 'middle', cls = 'axis') =>
+      tag('text', {x:px, y:py, 'text-anchor':anchor, class:cls}, body);
+    const line = (x1,y1,x2,y2,stroke,attrs={}) =>
+      tag('line', {x1,y1,x2,y2,stroke,...attrs});
+    $('fitKey').hidden = top;
+    $('tailKey').hidden = fitOnly;
+    text('axisKey', spread ? '横轴为对数刻度' : '横轴为等距刻度');
+    tag('title', {}, '2026 美团消费分位曲线');
+    tag('desc', {}, '纵轴为人民币元。拟合区间为第 31 至 98 百分位，以上为外推。');
+    label(left - 3, 12, '元 / 年', 'end');
+    for (let v = 0; v <= ymax; v += fitOnly ? 3000 : 20000) {
+      line(left, y(v), right, y(v), '#e7e9ef', {'stroke-dasharray':v ? '3 4' : 'none'});
+      label(left - 8, y(v) + 4, v >= 10000 && !fitOnly ? (v / 10000) + '万' : money(v), 'end');
+    }
+    const ticks = spread ? (mobile ? [50,99,99.9,99.99] : [50,90,99,99.9,99.99]) :
+      top ? (mobile ? [99,99.5,99.99] : [99,99.25,99.5,99.75,99.99]) :
+        (mobile ? [lo,50,70,domain.max] : [lo,40,50,60,70,80,90,domain.max]);
+    ticks.forEach((q,i) => {
+      const align = i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle';
+      label(x(q), bottom + 16, pct(spread ? 100 - q : q), align);
+    });
+    label((left + right) / 2, h - 3, spread ? '消费排名（前百分之几）' : '超过的用户比例');
+    const defs = tag('defs', {});
+    function segment(a,b,kind) {
+      if (a >= b) return;
+      const color = colors[kind], id = 'fill-' + kind;
+      const gradient = tag('linearGradient', {id,x1:0,y1:0,x2:0,y2:1}, undefined, defs);
+      for (const [offset,alpha] of [[0,.19],[1,.015]]) {
+        tag('stop', {offset,'stop-color':color,'stop-opacity':alpha}, undefined, gradient);
+      }
+      // Sampling complementary ranks in log space resolves the steep upper tail.
+      let path = '';
+      for (let i=0;i<=420;i++) {
+        const q = i === 420 ? b : 100 - (100-a) * Math.pow((100-b)/(100-a),i/420);
+        path += (i ? 'L' : 'M') + x(q).toFixed(2) + ',' + y(spending(q)).toFixed(2);
+      }
+      tag('path', {d:path+'L'+x(b)+','+bottom+'L'+x(a)+','+bottom+'Z',fill:'url(#'+id+')'});
+      tag('path', {d:path,fill:'none',stroke:color,'stroke-width':3.2,
+        'stroke-linejoin':'round','stroke-linecap':'round',
+        'stroke-dasharray':kind === 'fit' ? 'none' : '6 6'});
+    }
+    segment(domain.min, Math.min(domain.max,hi), 'fit');
+    segment(Math.max(domain.min,hi), domain.max, 'tail');
+    const guide = line(0,0,0,0,'#555975',{'stroke-dasharray':'3 4','stroke-opacity':.6});
+    const occupied = [];
+    function annotate(rank, dx, dy, anchor) {
+      const xx = x(rank), yy = y(spending(rank));
+      const body = rankName(rank) + '  ¥' + money(spending(rank));
+      const lead = line(xx,yy,xx+dx,yy+dy-4,'#9397a4');
+      const t = label(xx+dx, yy+dy, body, anchor, 'annotation');
+      const len = t.getComputedTextLength();
+      const start = anchor === 'end' ? xx+dx-len : anchor === 'middle' ? xx+dx-len/2 : xx+dx;
+      const l = clamp(start,left-3,right+5-len);
+      t.setAttribute('x',xx+dx+l-start);
+      const base = yy+dy;
+      if (occupied.some(o => base < o.base+19 && base > o.base-19 && l < o.r+5 && l+len > o.l-5)) {
+        t.remove();
+        lead.remove();
+      } else {
+        occupied.push({base,l,r:l+len});
+      }
+      tag('circle',{cx:xx,cy:yy,r:4.1,fill:colors[phase(rank)],stroke:'white','stroke-width':1.5});
+    }
+    const lead = mobile ? -15 : -33;
+    if (fitOnly) {
+      for (const q of [98,95,90]) annotate(q,lead,4,'end');
+      annotate(80,-12,-13,'end');
+      annotate(50,-8,-16,mobile?'middle':'end');
+    } else {
+      annotate(edge,lead,4,'end');
+      annotate(99.9,lead,4,'end');
+      if (top) {
+        annotate(99,13,26,'start');
+        annotate(99.5,-12,-23,mobile?'middle':'end');
+        if (!mobile) annotate(99.95,lead,4,'end');
+      } else if (spread) {
+        annotate(99,12,14,'start');
+        annotate(50,4,narrow?-63:-50,'start');
+        annotate(90,16,5,'start');
+      } else {
+        annotate(99,lead,2,'end');
+        annotate(50,-15,narrow?-73:-46,mobile?'middle':'end');
+        annotate(90,-5,-10,'end');
+      }
+    }
+    const marker = tag('g',{});
+    tag('circle',{r:12,opacity:.16},undefined,marker);
+    tag('circle',{r:7,stroke:'#fff','stroke-width':2.5},undefined,marker);
+    layout = {domain, x, y, left, right, bottom, guide, marker};
+    updateCursor();
+  }
+
+  function updateCursor() {
+    if (!layout) return;
+    const {domain, x, y, bottom, guide, marker} = layout;
+    const valid = p !== null && p >= domain.min && p <= domain.max;
+    guide.style.display = marker.style.display = valid ? '' : 'none';
+    slider.value = valid ? Math.round(domain.offset(p)*10000) : p === null ? 0 : 10000;
+    if (valid) {
+      const xx = x(p), yy = y(spending(p));
+      guide.setAttribute('x1',xx);
+      guide.setAttribute('x2',xx);
+      guide.setAttribute('y1',yy);
+      guide.setAttribute('y2',bottom);
+      marker.setAttribute('transform','translate('+xx+' '+yy+')');
+      marker.setAttribute('fill',colors[phase(p)]);
+    }
+  }
+
+  function update(editing=false) {
+    const valid = p !== null && p <= edge;
+    const n = custom !== null ? custom : valid ? spending(p) : null;
+    const extrap = valid && p > hi;
+    const label = valid ? rankName(p) : '超出范围';
+    const status = valid ? (extrap ? '模型外推' : '区间拟合') : '暂不估算';
+    const exact = custom !== null && rows.find(r => r.group !== 'review' && r.group !== 'member' && +r.amount_cny === custom);
+    if (!editing && n !== null) amount.value = money(n,custom !== null && !Number.isInteger(n)?2:0);
+    text('status', status);
+    $('status').classList.toggle('warn', !valid || extrap);
+    text('rankLabel',valid?'预计超过的用户比例':'输入提示');
+    text('percentile',valid?pct(p):'超出范围');
+    $('percentile').classList.toggle('long',!valid);
+    text('rangeRank',label);
+    text('multiple',valid?(n / median).toFixed(n < median ? 2 : 1)+' 倍':'—');
+    text('monthly',n !== null?'¥'+money(n/12):'—');
+    const hint = valid ? '仅在本机计算，不上传输入金额。' : '请输入 '+money(low,2)+' 至 '+money(spending(edge))+' 元。';
+    text('entryNote',hint);
+    amount.setAttribute('aria-invalid',String(!valid));
+    slider.setAttribute('aria-valuetext',valid?label+'，年消费约 '+money(n)+' 元':hint);
+    const matched = exact ? '该金额的报告原文显示超过 '+exact.display_pct+'%。' : '';
+    const note = !valid ? '超出当前模型展示范围。可继续查看下方样本中的报告原始读数。' :
+      extrap ? '虚线为模型外推。年报只显示整数，现有记录无法验证前 1% 内的精确排名。' :
+        '实线来自 38 条报告的拟合。报告只显示整数，估算值与个别报告可能有差异。';
+    text('context',matched+note);
+    for (const item of $('ranks').children) {
+      item.setAttribute('aria-pressed',String(valid && Math.abs(p-Number(item.dataset.p)) < .0001));
+    }
+    updateCursor();
+  }
+
+  function setMode(next) {
+    mode = next;
+    for (const item of modes) item.setAttribute('aria-pressed',String(item.dataset.mode===mode));
+    draw();
+  }
+
+  function announce() {
+    text('message',slider.getAttribute('aria-valuetext')+'。'+$('status').textContent);
+  }
+
+  function select(rank) {
+    p = rank;
+    custom = null;
+    if (rank < axis(mode).min || rank > axis(mode).max) setMode('spread');
+    update();
+  }
+
+  function stop() {
+    if (anim !== null) cancelAnimationFrame(anim);
+    anim = null;
+    text('playLabel','播放');
+    $('playIcon').setAttribute('d','M4 2L16 9L4 16Z');
+  }
+
+  function togglePlay() {
+    if (anim !== null) {stop();announce();return;}
+    const stops = mode === 'top' ? [99,99.5,99.9,99.95,edge] :
+      mode === 'fit' ? [lo,50,70,80,90,95,hi] : [lo,50,80,90,95,hi,99,99.9,edge];
+    const start = performance.now();
+    text('playLabel','暂停');
+    $('playIcon').setAttribute('d','M3 2H7V16H3ZM11 2H15V16H11Z');
+    function tick(now) {
+      const elapsed = Math.max(0,now-start)/1550;
+      const i = Math.floor(elapsed);
+      if (i >= stops.length-1) {select(stops[stops.length-1]);stop();announce();return;}
+      const t = clamp((elapsed-i)/.78,0,1);
+      const u = reduce.matches ? Math.floor(t) : t*t*(3-2*t);
+      const a = stops[i], b = stops[i+1];
+      select(u === 1 ? b : 100-(100-a)*Math.pow((100-b)/(100-a),u));
+      anim = requestAnimationFrame(tick);
+    }
+    anim = requestAnimationFrame(tick);
+  }
+
+  for (const item of modes) item.addEventListener('click',()=>{
+    stop();
+    const target = axis(item.dataset.mode);
+    p = clamp(p ?? 50,target.min,target.max);
+    custom = null;
+    setMode(item.dataset.mode);
+    update();
+    announce();
+  });
+  $('play').addEventListener('click',togglePlay);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
+  amount.addEventListener('focus',()=>{stop();amount.select();});
+  document.querySelector('.field svg').addEventListener('click',()=>amount.focus());
+  amount.addEventListener('input',()=>{
+    const raw = amount.value.trim().replace(/[，,]/g,'');
+    const n = /^\d+(?:\.\d{0,2})?$/.test(raw) ? Number(raw) : null;
+    custom = n;
+    p = n === null || n < low || n > Math.round(spending(edge)) ? null : Math.min(edge,percentile(n));
+    if (p !== null && (p < axis(mode).min || p > axis(mode).max)) setMode('spread');
+    update(true);
+  });
+  amount.addEventListener('blur',()=>{
+    if (p !== null) update();
+    announce();
+  });
+  amount.addEventListener('keydown',event=>{ if(event.key==='Enter') amount.blur(); });
+  slider.addEventListener('input',()=>{
+    stop();
+    select(axis(mode).rank(+slider.value/10000));
+  });
+  slider.addEventListener('change',announce);
+  function pointer(e) {
+    const {left,right,domain} = layout;
+    const at = clamp((e.clientX-chart.getBoundingClientRect().left-left)/(right-left),0,1);
+    select(domain.rank(at));
+  }
+  chart.addEventListener('pointerdown',e=>{
+    if (!layout || e.button!==0 || !e.isPrimary) return;
+    stop();
+    activePointer=e.pointerId;
+    chart.setPointerCapture(e.pointerId);
+    pointer(e);
+  });
+  chart.addEventListener('pointermove', e=>{ if(activePointer===e.pointerId) pointer(e); });
+  function release(e) {
+    if(activePointer===e.pointerId){activePointer=null;announce();}
+  }
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) chart.addEventListener(event,release);
+
+  for (const q of presets) {
+    const card = el('button');
+    card.dataset.p=q;
+    if(q>hi) card.classList.add('predict');
+    card.append(el('span',rankName(q)),el('b','¥'+money(spending(q))),
+      el('small',(q>hi?'外推':'拟合')+' · '+(spending(q)/median).toFixed(1)+' 倍'));
+    card.addEventListener('click',()=>{
+      stop();
+      select(q);
+      announce();
+      if(chart.getBoundingClientRect().top < 0) document.querySelector('.explorer').scrollIntoView({block:'start'});
+    });
+    $('ranks').appendChild(card);
+  }
+
+  let page = 0, direction = 1;
+  const perPage = 8;
+  function table() {
+    const selected = $('group').value;
+    const filtered = selected === 'all' ? rows.slice() : matches(selected);
+    if(direction === -1) filtered.reverse();
+    const pages = Math.ceil(filtered.length/perPage);
+    $('tbody').replaceChildren();
+    for (const r of filtered.slice(page*perPage,(page+1)*perPage)) {
+      const tr = el('tr');
+      const cells = ['¥'+money(+r.amount_cny,2),r.display_pct+'%',groups[r.group],r.source,r.note || '—'];
+      cells.forEach((v,i)=>{
+        const td = el('td',v);
+        if (i>=3) td.classList.add('wide');
+        tr.appendChild(td);
+      });
+      $('tbody').appendChild(tr);
+    }
+    text('matchCount',filtered.length+' 条');
+    text('pageLabel','第 '+(page+1)+' / '+pages+' 页');
+    text('order',direction===1?'↑':'↓');
+    $('prev').disabled=page===0;
+    $('next').disabled=page+1>=pages;
+  }
+  $('prev').addEventListener('click',()=>{if(page>0)page--;table();});
+  $('next').addEventListener('click',()=>{page++;table();});
+  $('sort').addEventListener('click',()=>{direction*=-1;page=0;table();});
+  $('group').addEventListener('change',()=>{page=0;table();});
+  $('download').href='data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFF'+csv);
+  text('total',rows.length);
+  text('fitCount',fits.length);
+  text('highest98','¥'+money(high,2));
+  text('lowest99','¥'+money(first99,2));
+  text('gapLabel','相差 '+money(first99-high,2)+' 元');
+  text('tailNote','在同一口径且消费越高排名不降的假设下，显示 99% 的分界落在这两个金额之间。'+tops.length+' 条明确写作“美团用户”的 99% 记录从 '+money(first99,2)+' 元到 '+money(last99,2)+' 元。平台取整和封顶规则未知，无法仅凭 99% 分辨高消费用户的具体名次。');
+  text('dataNote','按采集者提供的 2026 年报批次归档。'+rows.filter(r=>r.source==='截图').length+' 条来自截图，其余来自文字转录，部分年份及真伪无法独立核实。相同金额和排名只计一次。这些记录来自主动分享，无法按发帖量推算用户比例。');
+  text('modelNote','采用三参数威布尔分布，等权拟合 '+fits.length+' 个“美团用户”的整数排名。其余 '+tops.length+' 条 99% 读数、'+matches('member').length+' 条会员记录与 '+matches('review').length+' 条待核记录单列。式中 p 是 0 到 1 之间的累计比例，计算结果单位为元。');
+  text('formula','Q(p) = '+model.shift.toFixed(3)+' + '+model.scale.toFixed(3)+' × [−ln(1−p)]^(1/'+model.shape.toFixed(6)+')');
+  table();
+  draw();
+  update();
+  new ResizeObserver(draw).observe(chart);
+  if(document.fonts) document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>

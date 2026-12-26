@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f3">
+  <meta name="description" content="用 2026 美团年度报告中的匿名消费金额和排名，估算消费分位，查看拟合曲线、原始读数与高消费区间的不确定性。独立开源项目。">
+  <title>2026 美团年消费排名 · 交互式分位曲线</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ffdf40'/%3E%3Cpath d='M7 30 Q28 28 31 8' fill='none' stroke='%23191b25' stroke-width='4'/%3E%3C/svg%3E">
+  <style>@@CSS@@</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="#curve" aria-label="回到 2026 美团消费曲线">
+    <svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#ffdb32"/><path d="M7 28Q25 27 29 9" stroke="currentColor" stroke-width="3.3" fill="none" stroke-linecap="round"/><circle cx="27" cy="15" r="4.3"/></svg>
+    分位观察 <b>2026</b>
+  </a>
+  <nav aria-label="页面导航"><a href="#curve">消费曲线</a><a href="#sample">样本明细</a><a href="#method">拟合方法</a></nav>
+  <a class="source" href="https://github.com/TYDICproject/meituan-spending-curve-2026" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+</div></header>
+<main class="wrap" id="curve">
+  <div class="heading">
+    <div><div class="kicker"><i></i> 2026 年度报告 <span>/</span> 非官方分析</div>
+      <h1>美团年消费，你排在<em>前多少？</em></h1>
+    </div>
+    <p>从 <b id="total"></b> 组匿名年报读数中选取 <b id="fitCount"></b> 组拟合。<br>输入年消费金额，或拖动曲线查看排名。</p>
+  </div>
+  <noscript>请启用 JavaScript，以便在本地计算排名和显示曲线。</noscript>
+  <section class="explorer" aria-label="年消费排名估算">
+    <div class="panel graph">
+      <div class="graph-head">
+        <h2>2026 消费分位曲线</h2>
+        <div class="tabs" role="group" aria-label="选择曲线范围">
+          <button data-mode="spread" aria-pressed="true">高位展开</button>
+          <button data-mode="all" aria-pressed="false">等距全段</button>
+          <button data-mode="fit" aria-pressed="false">拟合段</button>
+          <button data-mode="top" aria-pressed="false">前 1%</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span id="fitKey"><i></i>样本区间拟合</span><span id="tailKey"><i></i>高位外推</span>
+        <span id="axisKey">横轴为对数刻度</span>
+      </div>
+      <div class="plot"><svg id="chart" role="img" aria-label="2026 美团年消费门槛与排名曲线"></svg></div>
+      <div class="scrub">
+        <button id="play" class="play"><svg viewBox="0 0 18 18" aria-hidden="true"><path id="playIcon" d="M4 2L16 9L4 16Z"/></svg><span id="playLabel">播放</span></button>
+        <label for="range" class="sr">调整消费排名</label>
+        <input id="range" type="range" min="0" max="10000" step="1" value="5000">
+        <output id="rangeRank" for="range"></output>
+      </div>
+    </div>
+    <aside class="ticket" aria-label="2026 年消费试算">
+      <div class="ticket-top"><strong>2026 年消费试算</strong><span id="status"></span></div>
+      <label for="amount">累计消费金额（元）</label>
+      <div class="field"><span>¥</span><input id="amount" type="text" inputmode="decimal" maxlength="16" value="5,000" autocomplete="off" aria-describedby="entryNote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l5-1L21 7l-4-4L5 15z"/></svg></div>
+      <small id="entryNote">仅在本机计算，不上传输入金额。</small>
+      <div class="perforation"></div>
+      <div id="result" aria-live="off">
+        <div id="rankLabel">预计超过的用户比例</div>
+        <strong id="percentile">—</strong>
+        <dl>
+          <div><dt>折合每月</dt><dd id="monthly">—</dd></div>
+          <div><dt>相当于中位数</dt><dd id="multiple">—</dd></div>
+        </dl>
+      </div>
+      <div class="ticket-bottom"><div class="barcode" aria-hidden="true"></div><span>MT / 2026</span></div>
+    </aside>
+  </section>
+  <p id="context" class="context"></p>
+  <section class="ranks" aria-label="常用排名门槛" id="ranks"></section>
+  <section id="sample" class="section">
+    <div class="section-head"><div><div class="kicker">01 <span>/</span> 样本明细</div>
+      <h2>为什么花了近十万，也只显示 99%？</h2></div>
+      <a class="outline" id="download" download="meituan-2026.csv">下载全部 CSV <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="panel data">
+      <div class="boundary">
+        <div>
+          <p>最高的 98% 读数</p><strong id="highest98"></strong>
+        </div>
+        <div class="gap"><span id="gapLabel"></span><i></i></div>
+        <div><p>最低的 99% 读数</p><strong id="lowest99"></strong></div>
+      </div>
+      <p id="tailNote"></p>
+      <div class="filters">
+        <label for="group">样本分组</label>
+        <select id="group" aria-label="按用途筛选样本">
+          <option value="all">全部记录</option><option value="fit">参与拟合</option>
+          <option value="top">显示 99%</option><option value="review">口径待核</option><option value="member">会员口径</option>
+        </select>
+        <span id="matchCount"></span>
+      </div>
+      <table>
+        <thead><tr><th><button id="sort" aria-label="切换金额排序">年消费（元）<span id="order">↑</span></button></th><th>报告排名</th><th>用途</th><th class="wide">来源</th><th class="wide">录入说明</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="pager">
+        <span id="pageLabel"></span>
+        <button id="prev">上一页</button><button id="next">下一页</button>
+      </div>
+    </div>
+  </section>
+  <section id="method" class="section">
+    <div class="kicker">02 <span>/</span> 拟合方法</div>
+    <h2>这条曲线能说明什么？</h2>
+    <div class="notes">
+      <article><h3>从报告读数出发</h3><p id="dataNote"></p></article>
+      <article><h3>用曲线反查金额</h3><p id="modelNote"></p><code id="formula"></code></article>
+      <article><h3>读懂虚线</h3><p>超过第 98 百分位的金额均按模型外推。报告取整、是否封顶、账号去重方式均未确认。越靠近顶端，模型假设的影响越大。前 1%、0.1%、0.01% 的实际门槛仍未知。</p></article>
+    </div>
+  </section>
+  <span id="message" aria-live="polite" class="sr"></span>
+</main>
+<footer class="wrap"><span>分位观察 · 2026 美团年度报告</span><span>独立开源项目，与美团无隶属关系</span></footer>
+<script id="payload" type="application/json">@@PAYLOAD@@</script>
+<script>@@JS@@</script>
+</body>
+</html>
